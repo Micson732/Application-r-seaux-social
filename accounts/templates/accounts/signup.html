@@ -16,6 +16,7 @@
           <label for="{{ field.id_for_label }}">{{ field.label }}</label>
           <div class="input-wrap">{{ field }}</div>
           {% for e in field.errors %}<small class="error">{{ e }}</small>{% endfor %}
+          {% if field.name == "birth_date" %}<small class="field-hint">Elle sert à adapter les contenus à votre âge et n’est jamais affichée sur votre profil.</small>{% endif %}
           {% if field.name == "username" %}<small class="field-hint username-status" aria-live="polite"></small>{% endif %}
         </div>
       {% endif %}

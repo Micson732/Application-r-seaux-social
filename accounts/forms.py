@@ -3,19 +3,37 @@ from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from datetime import date
+from .age import MIN_SIGNUP_AGE, compute_age
 
 User = get_user_model()
 
 class SignUpForm(forms.ModelForm):
-    password1 = forms.CharField(label="Mot de passe", widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}), strip=False)
-    password2 = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}), strip=False)
+    password1 = forms.CharField(label="Mot de passe", widget=forms.PasswordInput(attrs={"autocomplete":"new-password","placeholder":"Entrez votre mot de passe"}), strip=False)
+    password2 = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput(attrs={"autocomplete":"new-password","placeholder":"Confirmez votre mot de passe"}), strip=False)
     accept_terms = forms.BooleanField(label="J’accepte les conditions d’utilisation et la politique de confidentialité.")
 
     class Meta:
         model = User
-        fields = ("username", "email")
-        labels = {"username":"Nom d’utilisateur", "email":"Adresse e-mail"}
-        widgets = {"username":forms.TextInput(attrs={"autocomplete":"username","placeholder":"ex. amina_douala"}),"email":forms.EmailInput(attrs={"autocomplete":"email","placeholder":"vous@exemple.com"})}
+        fields = ("username", "email", "birth_date")
+        labels = {"username":"Nom d’utilisateur", "email":"Adresse e-mail", "birth_date":"Date de naissance"}
+        widgets = {"username":forms.TextInput(attrs={"autocomplete":"username","placeholder":"Entrez votre nom d’utilisateur"}),"email":forms.EmailInput(attrs={"autocomplete":"email","placeholder":"Entrez votre adresse e-mail"}),"birth_date":forms.DateInput(format="%Y-%m-%d",attrs={"type":"date","autocomplete":"bday"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["birth_date"].required = True
+        self.fields["birth_date"].widget.attrs["max"] = date.today().isoformat()
+
+    def clean_birth_date(self):
+        value = self.cleaned_data["birth_date"]
+        age = compute_age(value)
+        if value > date.today():
+            raise ValidationError("La date de naissance ne peut pas être dans le futur.")
+        if age > 120:
+            raise ValidationError("Veuillez saisir une date de naissance valide.")
+        if age < MIN_SIGNUP_AGE:
+            raise ValidationError(f"Vous devez avoir au moins {MIN_SIGNUP_AGE} ans pour créer un compte.")
+        return value
 
     def clean_username(self):
         value = self.cleaned_data["username"].strip()
@@ -53,7 +71,7 @@ class SignUpForm(forms.ModelForm):
 
 class EmailLoginForm(AuthenticationForm):
     username = forms.CharField(label="Adresse e-mail ou nom d’utilisateur", widget=forms.TextInput(attrs={"autocomplete":"username","autofocus":True,"placeholder":"Adresse e-mail ou nom d’utilisateur"}))
-    password = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"current-password","placeholder":"Votre mot de passe"}))
+    password = forms.CharField(label="Mot de passe", strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"current-password","placeholder":"Mot de passe"}))
 
 class VocialaPasswordResetForm(PasswordResetForm):
     email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete":"email","placeholder":"vous@exemple.com"}))
